@@ -1,6 +1,7 @@
 const PUBLIC = new Set(["redacted-a.invalid", "redacted-b.invalid"]);
 const RESERVED = new Set(["owner", "abuse", "postmaster"]);
 const HOUR = 60 * 60 * 1000;
+const QUARTER = 15 * 60 * 1000;
 const LIMIT = 10;
 
 function cors() {
@@ -135,7 +136,7 @@ export default {
         return Response.json({ error: "limit" }, { status: 429, headers });
       }
       const token = crypto.randomUUID();
-      const expiresAt = now + HOUR;
+      const expiresAt = now + (parsed.vip ? QUARTER : HOUR);
       await env.DB.prepare(
         `INSERT INTO claims (mailbox, token, expires_at) VALUES (?, ?, ?)
          ON CONFLICT(mailbox) DO UPDATE SET token = excluded.token, expires_at = excluded.expires_at
@@ -163,7 +164,7 @@ export default {
         `SELECT id, sender, subject, body, received_at FROM letters
          WHERE mailbox = ? AND received_at >= ?
          ORDER BY received_at DESC LIMIT 50`,
-      ).bind(parsed.address, row.expires_at - HOUR).all();
+      ).bind(parsed.address, row.expires_at - (parsed.vip ? QUARTER : HOUR)).all();
       return Response.json({ letters: results || [] }, { headers });
     }
     return Response.json({ ok: true }, { headers });
